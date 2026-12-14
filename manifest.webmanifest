@@ -1,0 +1,25 @@
+{
+  "name": "粉じん 現場入力（作業環境測定）",
+  "short_name": "粉じん入力",
+  "description": "粉じん作業環境測定の現場データをスマホでオフライン入力し、PC報告書アプリへ1タップ共有できるPWA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f4",
+  "theme_color": "#7c4a1e",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
