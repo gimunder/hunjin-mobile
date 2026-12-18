@@ -1023,7 +1023,7 @@
   <!-- Sticky Bottom Share Bar -->
   <div class="m-bottom-bar">
     <div class="m-bottom-inner">
-      <button type="button" class="btn-primary" id="btn-cloud-send">☁️ 事務所へ送信</button>
+      <button type="button" class="btn-primary" id="btn-cloud-send">☁️ 送信</button>
       <button type="button" class="btn-sub" id="btn-share-json">📤 保存</button>
       <button type="button" class="btn-sub" id="btn-copy-text">📋 コピー</button>
     </div>
@@ -1036,7 +1036,7 @@
         <h3>☁️ 事務所クラウド設定（GAS連携）</h3>
         <button type="button" class="mini-btn" id="btn-close-cloud">閉じる</button>
       </div>
-      <p class="hint" style="margin-bottom:10px;">事務所PCの本アプリで発行した「スマホ設定用URL」を開くか、下の2項目を1回だけ入力すると「☁️ 事務所へ送信」が使えるようになります。</p>
+      <p class="hint" style="margin-bottom:10px;">事務所PCの本アプリで発行した「スマホ設定用URL」を開くか、下の2項目を1回だけ入力すると「☁️ 送信」が使えるようになります。</p>
       <label class="field">
         <span>GAS ウェブアプリURL</span>
         <input type="text" id="c-gas-url" class="mono" placeholder="https://script.google.com/macros/s/.../exec" />
@@ -1995,7 +1995,7 @@
         currentJob().cloud_sent_at = json.submitted_at || nowStamp();
         persist();
         updateCloudBadge();
-        showToast(`☁️ 事務所へ送信しました（${currentJob().basic.workplace_name || "現場データ"}）`);
+        showToast(`☁️ 送信しました（${currentJob().basic.workplace_name || "現場データ"}）`);
       } catch (err) {
         showToast(`送信失敗: ${err.message}`);
       } finally {
