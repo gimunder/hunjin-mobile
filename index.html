@@ -615,6 +615,39 @@
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .hint { margin: 4px 0 0; font-size: 12px; color: var(--ink-muted); }
+
+    .m-bottom-inner {
+      max-width: 680px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.55fr 0.85fr 0.85fr;
+      gap: 6px;
+    }
+    .btn-sub {
+      min-height: 48px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--subtle);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 8px 6px;
+    }
+    .btn-sub:active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .cloud-pill {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: #e7f6ef;
+      color: #0d6e4b;
+    }
+    .cloud-pill.unset {
+      background: #fef4e0;
+      color: #925403;
+    }
   </style>
 </head>
 <body>
@@ -627,11 +660,13 @@
           <p class="m-sub">
             <span id="head-save-status">自動保存済</span>
             <span class="net-pill" id="net-status-pill">オフライン可</span>
+            <span class="net-pill" id="head-cloud-pill">☁️未設定</span>
           </p>
         </div>
       </div>
       <div class="m-head-btns">
-        <button type="button" class="head-btn" id="btn-open-jobs">現場一覧 (<span id="job-count">1</span>)</button>
+        <button type="button" class="head-btn" id="btn-open-cloud" title="事務所スプレッドシート連携設定">☁️設定</button>
+        <button type="button" class="head-btn" id="btn-open-jobs">一覧(<span id="job-count">1</span>)</button>
         <button type="button" class="head-btn" id="btn-new-job">＋新規</button>
       </div>
     </div>
@@ -988,8 +1023,32 @@
   <!-- Sticky Bottom Share Bar -->
   <div class="m-bottom-bar">
     <div class="m-bottom-inner">
-      <button type="button" class="btn-primary" id="btn-share-json">📤 現場データを共有・保存</button>
-      <button type="button" class="btn-secondary" id="btn-copy-text">📋 LINE用コピー</button>
+      <button type="button" class="btn-primary" id="btn-cloud-send">☁️ 事務所へ送信</button>
+      <button type="button" class="btn-sub" id="btn-share-json">📤 保存</button>
+      <button type="button" class="btn-sub" id="btn-copy-text">📋 コピー</button>
+    </div>
+  </div>
+
+  <!-- Cloud Settings Modal -->
+  <div class="modal-backdrop" id="cloud-modal" hidden>
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>☁️ 事務所クラウド設定（GAS連携）</h3>
+        <button type="button" class="mini-btn" id="btn-close-cloud">閉じる</button>
+      </div>
+      <p class="hint" style="margin-bottom:10px;">事務所PCの本アプリで発行した「スマホ設定用URL」を開くか、下の2項目を1回だけ入力すると「☁️ 事務所へ送信」が使えるようになります。</p>
+      <label class="field">
+        <span>GAS ウェブアプリURL</span>
+        <input type="text" id="c-gas-url" class="mono" placeholder="https://script.google.com/macros/s/.../exec" />
+      </label>
+      <label class="field">
+        <span>合言葉（パスコード）</span>
+        <input type="text" id="c-gas-key" class="mono" placeholder="例: sankei2026" />
+      </label>
+      <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end;">
+        <button type="button" class="mini-btn" id="btn-cloud-test">接続テスト</button>
+        <button type="button" class="btn-primary" id="btn-cloud-save" style="min-height:44px;padding:8px 18px;">保存する</button>
+      </div>
     </div>
   </div>
 
@@ -1200,6 +1259,7 @@
       const label = [j.basic.customer_name, j.basic.workplace_name].filter(Boolean).join(" / ");
       $("head-job-title").textContent = label || "粉じん 現場入力（未入力）";
       $("job-count").textContent = String(app.jobs.length);
+      if (typeof updateCloudBadge === "function") updateCloudBadge();
     }
 
     function updateNetStatus() {
@@ -1547,10 +1607,11 @@
           const active = j.field_id === app.activeId;
           const title = [j.basic.customer_name, j.basic.workplace_name].filter(Boolean).join(" / ") || "（未入力の現場）";
           const aCnt = j.a_points.filter((p) => p.counts !== null || p.cpm !== null || p.mass !== null).length;
+          const sentBadge = j.cloud_sent_at ? ` <span class="cloud-pill">☁️送信済</span>` : "";
           return `
             <div class="job-item ${active ? "active" : ""}" data-id="${escapeHtml(j.field_id)}">
               <div class="job-meta">
-                <div class="job-title">${escapeHtml(title)}</div>
+                <div class="job-title">${escapeHtml(title)}${sentBadge}</div>
                 <div class="job-sub mono">${escapeHtml(j.basic.measurement_date || "-")}｜${escapeHtml(j.entered_by || "-")}｜A:${aCnt}点｜更新:${escapeHtml((j.updated_at || "").slice(5))}</div>
               </div>
               <button type="button" class="job-del" data-del="${escapeHtml(j.field_id)}">削除</button>
@@ -1854,6 +1915,124 @@
       window.addEventListener("offline", updateNetStatus);
     }
 
+    function updateCloudBadge() {
+      const pill = $("head-cloud-pill");
+      if (!pill) return;
+      const hasCfg = !!(app.prefs.gas_url && app.prefs.gas_key);
+      const j = currentJob();
+      if (!hasCfg) {
+        pill.textContent = "☁️未設定";
+        pill.className = "net-pill offline";
+      } else if (j.cloud_sent_at) {
+        pill.textContent = `☁️送信済 ${j.cloud_sent_at.slice(11, 16)}`;
+        pill.className = "net-pill";
+      } else {
+        pill.textContent = "☁️連携済";
+        pill.className = "net-pill";
+      }
+    }
+
+    function applyHashConfigIfAny() {
+      const h = location.hash || "";
+      if (!h.includes("gas=")) return;
+      try {
+        const params = new URLSearchParams(h.replace(/^#/, ""));
+        const gas = (params.get("gas") || "").trim();
+        const key = (params.get("key") || "").trim();
+        if (gas && key) {
+          app.prefs.gas_url = gas;
+          app.prefs.gas_key = key;
+          persist();
+          try {
+            history.replaceState(null, "", location.pathname + location.search);
+          } catch {}
+          showToast("☁️ 事務所クラウド設定を自動で取り込みました！");
+        }
+      } catch {}
+    }
+
+    async function testCloudConnection(url, key) {
+      const u = (url || "").trim();
+      const k = (key || "").trim();
+      if (!u || !k) throw new Error("URLと合言葉を入力してください");
+      const sep = u.includes("?") ? "&" : "?";
+      const res = await fetch(`${u}${sep}action=ping&key=${encodeURIComponent(k)}`, { redirect: "follow" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || "接続に失敗しました");
+      return json;
+    }
+
+    async function sendToCloud() {
+      const gasUrl = (app.prefs.gas_url || "").trim();
+      const gasKey = (app.prefs.gas_key || "").trim();
+      if (!gasUrl || !gasKey) {
+        $("c-gas-url").value = gasUrl;
+        $("c-gas-key").value = gasKey;
+        $("cloud-modal").hidden = false;
+        showToast("最初にクラウド設定（1回だけ）を行ってください");
+        return;
+      }
+      if (navigator.onLine === false) {
+        showToast("オフラインです。電波のある場所で送信するか「📋 コピー」をお使いください");
+        return;
+      }
+      const btn = $("btn-cloud-send");
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "送信中…";
+      try {
+        const obj = buildExportObject();
+        const res = await fetch(gasUrl, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "submit", key: gasKey, data: obj }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || "送信エラー");
+        currentJob().cloud_sent_at = json.submitted_at || nowStamp();
+        persist();
+        updateCloudBadge();
+        showToast(`☁️ 事務所へ送信しました（${currentJob().basic.workplace_name || "現場データ"}）`);
+      } catch (err) {
+        showToast(`送信失敗: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    }
+
+    // Cloud modal & send events
+    $("btn-open-cloud").onclick = () => {
+      $("c-gas-url").value = app.prefs.gas_url || "";
+      $("c-gas-key").value = app.prefs.gas_key || "";
+      $("cloud-modal").hidden = false;
+    };
+    $("btn-close-cloud").onclick = () => ($("cloud-modal").hidden = true);
+    $("cloud-modal").onclick = (e) => { if (e.target === $("cloud-modal")) $("cloud-modal").hidden = true; };
+    $("btn-cloud-test").onclick = async () => {
+      try {
+        const info = await testCloudConnection($("c-gas-url").value, $("c-gas-key").value);
+        showToast(`接続OK！（未取込 ${info.pending ?? 0}件 / 合計 ${info.total ?? 0}件）`);
+      } catch (err) {
+        showToast(`接続エラー: ${err.message}`);
+      }
+    };
+    $("btn-cloud-save").onclick = () => {
+      const u = $("c-gas-url").value.trim();
+      const k = $("c-gas-key").value.trim();
+      if (!u || !k) return showToast("URLと合言葉の両方を入力してください");
+      app.prefs.gas_url = u;
+      app.prefs.gas_key = k;
+      persist();
+      updateCloudBadge();
+      $("cloud-modal").hidden = true;
+      showToast("☁️ クラウド設定を保存しました");
+    };
+    $("btn-cloud-send").onclick = sendToCloud;
+
     // Register Service Worker for offline factory/basement launch
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", () => {
@@ -1861,10 +2040,12 @@
       });
     }
 
+    applyHashConfigIfAny();
     setupGuardsAndEnterNav();
     wireEvents();
     populateForm();
     updateNetStatus();
+    updateCloudBadge();
   })();
   </script>
 </body>
