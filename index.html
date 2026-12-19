@@ -215,6 +215,7 @@
       color: var(--ink-sub);
     }
     input[type="text"],
+    input[type="password"],
     input[type="number"],
     input[type="date"],
     input[type="time"],
@@ -769,9 +770,79 @@
       background: #fef4e0;
       color: #925403;
     }
+
+    /* Lock Screen */
+    body.locked { overflow: hidden; }
+    body.locked > header,
+    body.locked > nav,
+    body.locked > main { visibility: hidden; }
+    .lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .lock-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 20px;
+      box-shadow: 0 8px 28px rgba(15, 24, 30, 0.1);
+    }
+    .lock-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .lock-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .lock-title { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
+    .lock-sub { margin: 2px 0 0; font-size: 12px; color: var(--ink-sub); }
+    .lock-err {
+      margin: 8px 0 0;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--danger-ink);
+    }
   </style>
 </head>
-<body>
+<body class="locked">
+  <!-- Password Lock Screen -->
+  <div class="lock-screen" id="lock-screen">
+    <div class="lock-card">
+      <div class="lock-brand">
+        <div class="lock-mark" aria-hidden="true">粉</div>
+        <div>
+          <h1 class="lock-title">粉じん 現場入力</h1>
+          <p class="lock-sub">共通パスワードを入力してください</p>
+        </div>
+      </div>
+      <div class="inline-add">
+        <input type="password" id="lock-pass-input" placeholder="パスワード" autocomplete="current-password" />
+        <button type="button" class="mini-btn" id="btn-lock-toggle-vis">表示</button>
+      </div>
+      <p class="lock-err" id="lock-error" hidden></p>
+      <button type="button" class="btn-primary" id="btn-lock-unlock" style="width:100%;margin-top:12px;">🔓 ロックを解除</button>
+    </div>
+  </div>
+
   <header class="m-header">
     <div class="m-header-top">
       <div class="m-brand">
@@ -1171,6 +1242,23 @@
       <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end;">
         <button type="button" class="mini-btn" id="btn-cloud-test">接続テスト</button>
         <button type="button" class="btn-primary" id="btn-cloud-save" style="min-height:44px;padding:8px 18px;">保存する</button>
+      </div>
+      <div class="backup-box">
+        <h4>🔒 起動パスワード設定（簡易アクセス制限）</h4>
+        <p class="hint" style="margin:0 0 10px;">起動時に毎回パスワードを確認します。このスマホでのパスワード変更やロックができます。</p>
+        <label class="field">
+          <span>現在のパスワード</span>
+          <input type="password" id="c-pass-cur" placeholder="現在のパスワード" autocomplete="current-password" />
+        </label>
+        <label class="field">
+          <span>新しいパスワード（4文字以上）</span>
+          <input type="password" id="c-pass-new" placeholder="新しいパスワード" autocomplete="new-password" />
+        </label>
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="mini-btn" id="btn-lock-now">🔒 今すぐロック</button>
+          <button type="button" class="mini-btn" id="btn-pass-reset">共通PWに戻す</button>
+          <button type="button" class="btn-primary" id="btn-pass-change" style="min-height:44px;padding:8px 14px;">PW変更</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2504,6 +2592,8 @@
       if (!gasUrl || !gasKey) {
         $("c-gas-url").value = gasUrl;
         $("c-gas-key").value = gasKey;
+        $("c-pass-cur").value = "";
+        $("c-pass-new").value = "";
         $("cloud-modal").hidden = false;
         showToast("最初にクラウド設定（1回だけ）を行ってください");
         return;
@@ -2543,6 +2633,8 @@
     $("btn-open-cloud").onclick = () => {
       $("c-gas-url").value = app.prefs.gas_url || "";
       $("c-gas-key").value = app.prefs.gas_key || "";
+      $("c-pass-cur").value = "";
+      $("c-pass-new").value = "";
       $("cloud-modal").hidden = false;
     };
     $("btn-close-cloud").onclick = () => ($("cloud-modal").hidden = true);
@@ -2568,6 +2660,137 @@
     };
     $("btn-cloud-send").onclick = sendToCloud;
 
+    // Shared Password Lock (SHA-256, offline-compatible, always prompt on launch)
+    const DEFAULT_PASS_HASH = "e383187517db5a20fd39f525c6037ce2bdc6fc6ffab8958808ddff6cbf1f1fe0";
+
+    function sha256Sync(str) {
+      const bytes = new TextEncoder().encode(str);
+      const K = [
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+      ];
+      const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+      const l = bytes.length;
+      const totalLen = (((l + 9 + 63) >> 6) << 6);
+      const msg = new Uint8Array(totalLen);
+      msg.set(bytes);
+      msg[l] = 0x80;
+      const dv = new DataView(msg.buffer);
+      dv.setUint32(totalLen - 8, Math.floor((l * 8) / 0x100000000), false);
+      dv.setUint32(totalLen - 4, (l * 8) >>> 0, false);
+      const w = new Uint32Array(64);
+      for (let i = 0; i < totalLen; i += 64) {
+        for (let j = 0; j < 16; j++) w[j] = dv.getUint32(i + j * 4, false);
+        for (let j = 16; j < 64; j++) {
+          const s0 = ((w[j-15] >>> 7) | (w[j-15] << 25)) ^ ((w[j-15] >>> 18) | (w[j-15] << 14)) ^ (w[j-15] >>> 3);
+          const s1 = ((w[j-2] >>> 17) | (w[j-2] << 15)) ^ ((w[j-2] >>> 19) | (w[j-2] << 13)) ^ (w[j-2] >>> 10);
+          w[j] = (w[j-16] + s0 + w[j-7] + s1) >>> 0;
+        }
+        let [a,b,c,d,e,f,g,h] = H;
+        for (let j = 0; j < 64; j++) {
+          const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+          const ch = (e & f) ^ (~e & g);
+          const t1 = (h + S1 + ch + K[j] + w[j]) >>> 0;
+          const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const t2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + t1) >>> 0;
+          d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+        }
+        H[0] = (H[0]+a)>>>0; H[1] = (H[1]+b)>>>0; H[2] = (H[2]+c)>>>0; H[3] = (H[3]+d)>>>0;
+        H[4] = (H[4]+e)>>>0; H[5] = (H[5]+f)>>>0; H[6] = (H[6]+g)>>>0; H[7] = (H[7]+h)>>>0;
+      }
+      return H.map((x) => x.toString(16).padStart(8, "0")).join("");
+    }
+
+    function getActivePassHash() {
+      return app.prefs.custom_pass_hash || DEFAULT_PASS_HASH;
+    }
+
+    function showLockScreen() {
+      document.body.classList.add("locked");
+      $("lock-screen").hidden = false;
+      $("lock-pass-input").value = "";
+      $("lock-pass-input").type = "password";
+      $("btn-lock-toggle-vis").textContent = "表示";
+      $("lock-error").hidden = true;
+      setTimeout(() => { try { $("lock-pass-input").focus(); } catch {} }, 60);
+    }
+
+    function unlockApp() {
+      $("lock-screen").hidden = true;
+      document.body.classList.remove("locked");
+    }
+
+    function attemptUnlock() {
+      const entered = $("lock-pass-input").value;
+      if (!entered) {
+        $("lock-error").textContent = "パスワードを入力してください";
+        $("lock-error").hidden = false;
+        $("lock-pass-input").focus();
+        return;
+      }
+      if (sha256Sync(entered) === getActivePassHash()) {
+        unlockApp();
+      } else {
+        $("lock-error").textContent = "パスワードが違います";
+        $("lock-error").hidden = false;
+        $("lock-pass-input").select();
+      }
+    }
+
+    $("btn-lock-unlock").onclick = attemptUnlock;
+    $("lock-pass-input").onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        attemptUnlock();
+      }
+    };
+    $("btn-lock-toggle-vis").onclick = () => {
+      const el = $("lock-pass-input");
+      const show = el.type === "password";
+      el.type = show ? "text" : "password";
+      $("btn-lock-toggle-vis").textContent = show ? "隠す" : "表示";
+    };
+
+    $("btn-pass-change").onclick = () => {
+      const cur = $("c-pass-cur").value;
+      const next = $("c-pass-new").value;
+      if (!cur) return showToast("現在のパスワードを入力してください");
+      if (sha256Sync(cur) !== getActivePassHash()) return showToast("現在のパスワードが違います");
+      if (next.length < 4) return showToast("新しいパスワードは4文字以上にしてください");
+      app.prefs.custom_pass_hash = sha256Sync(next);
+      persist();
+      $("c-pass-cur").value = "";
+      $("c-pass-new").value = "";
+      showToast("🔒 起動パスワードを変更しました");
+    };
+
+    $("btn-pass-reset").onclick = () => {
+      if (!app.prefs.custom_pass_hash) return showToast("すでに初期の共通パスワードになっています");
+      const cur = $("c-pass-cur").value;
+      if (!cur) return showToast("現在のパスワードを入力してから押してください");
+      if (sha256Sync(cur) !== getActivePassHash()) return showToast("現在のパスワードが違います");
+      delete app.prefs.custom_pass_hash;
+      persist();
+      $("c-pass-cur").value = "";
+      $("c-pass-new").value = "";
+      showToast("🔒 共通パスワードに戻しました");
+    };
+
+    $("btn-lock-now").onclick = () => {
+      $("cloud-modal").hidden = true;
+      showLockScreen();
+      showToast("ロックしました");
+    };
+
     // Register Service Worker for offline factory/basement launch
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       window.addEventListener("load", () => {
@@ -2575,12 +2798,17 @@
       });
     }
 
+    if (app.prefs.pass_remember_hash) {
+      delete app.prefs.pass_remember_hash;
+      persist();
+    }
     applyHashConfigIfAny();
     setupGuardsAndEnterNav();
     wireEvents();
     populateForm();
     updateNetStatus();
     updateCloudBadge();
+    showLockScreen();
   })();
   </script>
 </body>
