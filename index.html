@@ -238,7 +238,17 @@
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(124, 74, 30, 0.14);
     }
-    input[type="number"] { text-align: right; font-family: var(--font-mono); }
+    input[type="number"] {
+      text-align: right;
+      font-family: var(--font-mono);
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
 
     .grid-2 {
       display: grid;
@@ -307,6 +317,41 @@
       cursor: pointer;
     }
     .chip-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .batch-min-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+      padding: 6px 10px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    .batch-min-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-sub);
+      white-space: nowrap;
+    }
+    .batch-min-row input[type="number"] {
+      width: 82px;
+      min-height: 38px;
+      padding: 6px 8px;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .batch-min-btn {
+      min-height: 38px;
+      padding: 6px 14px;
+      background: var(--accent-soft);
+      border-color: rgba(124, 74, 30, 0.35);
+      color: var(--accent);
+    }
+    .batch-min-btn:active {
       background: var(--accent);
       border-color: var(--accent);
       color: #fff;
@@ -591,6 +636,48 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .backup-box {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .backup-box h4 {
+      margin: 0 0 6px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .backup-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .backup-confirm {
+      margin-top: 10px;
+      padding: 12px;
+      border: 1.5px solid rgba(124, 74, 30, 0.35);
+      border-radius: var(--radius-sm);
+      background: var(--accent-soft);
+    }
+    .backup-confirm-summary {
+      font-size: 12.5px;
+      color: var(--ink);
+      line-height: 1.6;
+      margin-bottom: 10px;
+    }
+    .backup-confirm-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .backup-confirm-btns button {
+      flex: 1;
+      min-width: 110px;
+      min-height: 40px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
 
     /* Toast */
     .toast {
@@ -710,11 +797,11 @@
         <div class="grid-2">
           <label class="field">
             <span>現場・工場名</span>
-            <input type="text" id="m-site" placeholder="例: 第一工場" />
+            <input type="text" id="m-site" placeholder="例：〇〇工場" />
           </label>
           <label class="field">
             <span>単位作業場所名</span>
-            <input type="text" id="m-workplace" placeholder="例: 粉砕作業場" />
+            <input type="text" id="m-workplace" placeholder="例：〇〇作業場" />
           </label>
         </div>
         <div class="grid-2">
@@ -799,9 +886,8 @@
           <h2>併行測定（質量濃度変換係数 K用）</h2>
           <span class="badge" id="m-par-cpm-badge">cpm: -</span>
         </div>
-        <div class="seg-grid" id="kmethod-seg">
-          <button type="button" class="seg-btn active" data-val="parallel">併行測定あり</button>
-          <button type="button" class="seg-btn" data-val="past">過去値・通知値等</button>
+        <div class="toggle-row">
+          <label><input type="checkbox" id="m-has-parallel" checked /> 併行測定を実施する</label>
         </div>
         <div id="m-par-fields">
           <div class="grid-2">
@@ -820,8 +906,8 @@
               <input type="number" id="m-par-flow" min="0" step="any" inputmode="decimal" placeholder="9.6" />
             </label>
             <label class="field">
-              <span>吸引空気量 (㎥・空欄可)</span>
-              <input type="number" id="m-par-vol" min="0" step="any" inputmode="decimal" placeholder="自動計算" />
+              <span>吸引空気量 (㎥)</span>
+              <input type="number" id="m-par-vol" min="0" step="any" inputmode="decimal" placeholder="㎥" />
             </label>
           </div>
           <div class="calc-strip">
@@ -837,14 +923,11 @@
           <h2>A測定（測定点ごと）</h2>
           <span class="badge" id="m-a-count-badge">入力済 0点</span>
         </div>
-        <div class="seg-grid cols-3" id="inmode-seg">
-          <button type="button" class="seg-btn active" data-val="counts">カウント＋時間</button>
-          <button type="button" class="seg-btn" data-val="cpm">cpm直接</button>
-          <button type="button" class="seg-btn" data-val="mass">質量濃度</button>
-        </div>
-        <div class="chip-row" id="a-min-batch-row">
-          <button type="button" class="chip-btn" id="btn-a-min-5">A全点 5分にする</button>
-          <button type="button" class="chip-btn" id="btn-a-min-10">A全点 10分にする</button>
+        <div class="batch-min-row" id="a-min-batch-row">
+          <span class="batch-min-label">A全点</span>
+          <input type="number" id="a-batch-min" min="0" step="any" inputmode="decimal" placeholder="例: 5" aria-label="A全点の時間（分）" />
+          <span class="batch-min-label">分</span>
+          <button type="button" class="mini-btn batch-min-btn" id="btn-a-min-apply">にする</button>
         </div>
         <div class="pt-head" id="a-pt-head">
           <span>点</span><span>カウント</span><span>時間(分)</span><span style="text-align:right;">cpm</span><span></span>
@@ -1061,6 +1144,23 @@
       </div>
       <div id="jobs-list"></div>
       <button type="button" class="add-row-btn" id="btn-modal-new-job">＋ 新しい現場を追加</button>
+      <div class="backup-box">
+        <h4>機種変更・データ引継ぎ（バックアップ／復元）</h4>
+        <p class="hint" style="margin:0;">一覧の全現場データ・記憶した測定者／粉じん計・☁️設定を1つのファイルにまとめて保存・復元できます。</p>
+        <div class="backup-actions">
+          <button type="button" class="btn-secondary" id="btn-backup-export" style="min-height:44px;">💾 バックアップ保存</button>
+          <button type="button" class="btn-secondary" id="btn-backup-import" style="min-height:44px;">📂 バックアップ復元</button>
+        </div>
+        <input type="file" id="backup-file-input" accept=".json,application/json" hidden />
+        <div class="backup-confirm" id="backup-confirm" hidden>
+          <div class="backup-confirm-summary" id="backup-confirm-summary"></div>
+          <div class="backup-confirm-btns">
+            <button type="button" class="btn-primary" id="btn-backup-overwrite">上書き復元</button>
+            <button type="button" class="btn-secondary" id="btn-backup-merge">追加して統合</button>
+            <button type="button" class="mini-btn" id="btn-backup-cancel" style="flex:0 0 auto;min-width:auto;">キャンセル</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1087,6 +1187,7 @@
 
     const STORAGE_KEY = "sankei_dust_field_mobile_pwa_v1";
     const FIELD_FORMAT = "sankei_dust_field_v1";
+    const BACKUP_FORMAT = "sankei_dust_mobile_backup_v1";
     const $ = (id) => document.getElementById(id);
 
     function escapeHtml(s) {
@@ -1353,7 +1454,7 @@
 
     function renderPointList(kind) {
       const j = currentJob();
-      const mode = j.input_mode || "counts";
+      const mode = "counts";
       const pts = kind === "a" ? j.a_points : j.b_points;
       const head = $(`${kind}-pt-head`);
       const list = $(`${kind}-pt-list`);
@@ -1441,15 +1542,10 @@
       const parCpm = pCnt !== null && pTime > 0 ? Math.floor(pCnt / pTime) : null;
       const refVol = pTime !== null && pFlow !== null ? Math.round(((pTime * pFlow) / 1000) * 1000) / 1000 : null;
       $("m-calc-par-cpm").textContent = parCpm !== null ? `${parCpm} cpm` : "- cpm";
-      $("m-par-cpm-badge").textContent = parCpm !== null ? `${parCpm} cpm` : "cpm: -";
+      $("m-par-cpm-badge").textContent = j.k_method === "parallel" ? (parCpm !== null ? `${parCpm} cpm` : "cpm: -") : "未実施";
       $("m-calc-par-vol").textContent = refVol !== null ? `${refVol.toFixed(3)} ㎥` : "- ㎥";
 
-      const mode = j.input_mode || "counts";
-      const filledA = j.a_points.filter((pt) => {
-        if (mode === "counts") return pt.counts !== null;
-        if (mode === "cpm") return pt.cpm !== null;
-        return pt.mass !== null;
-      }).length;
+      const filledA = j.a_points.filter((pt) => pt.counts !== null).length;
       $("m-a-count-badge").textContent = `入力済 ${filledA}点`;
       $("m-b-status-badge").textContent = j.has_b_measurement ? "実施" : "未実施";
 
@@ -1486,14 +1582,16 @@
       $("m-ab-calno").value = j.meters.ab_cal_no || "";
       $("m-ab-caldate").value = j.meters.ab_cal_date || "";
 
-      setSegActive("kmethod-seg", j.k_method === "parallel" ? "parallel" : "past");
-      $("m-par-fields").hidden = j.k_method !== "parallel";
+      const hasParallel = j.k_method === "parallel";
+      $("m-has-parallel").checked = hasParallel;
+      $("m-par-fields").hidden = !hasParallel;
       $("m-par-counts").value = j.parallel.total_counts ?? "";
       $("m-par-time").value = j.parallel.time_minutes ?? "";
       $("m-par-flow").value = j.parallel.flow_rate ?? "";
       $("m-par-vol").value = j.parallel.suction_volume ?? "";
 
-      setSegActive("inmode-seg", j.input_mode || "counts");
+      j.input_mode = "counts";
+      $("a-batch-min").value = "";
       $("m-has-b").checked = !!j.has_b_measurement;
       $("m-b-wrap").hidden = !j.has_b_measurement;
       renderPointList("a");
@@ -1657,11 +1755,242 @@
       showToast("新しい現場を作成しました");
     }
 
+    let pendingBackup = null;
+
+    function normalizeImportedJob(raw, prefs = {}) {
+      const base = createBlankJob(prefs);
+      const src = raw && typeof raw === "object" ? raw : {};
+      const merged = {
+        ...base,
+        ...src,
+        field_id: src.field_id || makeFieldId(),
+        input_mode: "counts",
+        basic: { ...base.basic, ...(src.basic || {}) },
+        parallel: { ...base.parallel, ...(src.parallel || {}) },
+        meters: { ...base.meters, ...(src.meters || {}) },
+        environment: { ...base.environment, ...(src.environment || {}) },
+        notes: { ...base.notes, ...(src.notes || {}) },
+        a_points: Array.isArray(src.a_points) && src.a_points.length > 0
+          ? src.a_points.map((p) => ({
+              counts: nonNegNumOrNull(p?.counts),
+              minutes: nonNegNumOrNull(p?.minutes) ?? 5,
+              cpm: nonNegNumOrNull(p?.cpm),
+              mass: nonNegNumOrNull(p?.mass),
+            }))
+          : base.a_points,
+        b_points: Array.isArray(src.b_points) && src.b_points.length > 0
+          ? src.b_points.map((p) => ({
+              counts: nonNegNumOrNull(p?.counts),
+              minutes: nonNegNumOrNull(p?.minutes) ?? 10,
+              cpm: nonNegNumOrNull(p?.cpm),
+              mass: nonNegNumOrNull(p?.mass),
+            }))
+          : base.b_points,
+      };
+      if (!Array.isArray(merged.measurer_names)) {
+        merged.measurer_names = merged.entered_by ? [merged.entered_by] : [];
+      }
+      return merged;
+    }
+
+    function isUntouchedBlankJob(j) {
+      if (!j || !j.basic) return false;
+      const hasBasic = !!(j.basic.customer_name || j.basic.site_name || j.basic.workplace_name || j.basic.receipt_no);
+      const hasCounts = (j.parallel && j.parallel.total_counts !== null) ||
+        (Array.isArray(j.a_points) && j.a_points.some((p) => p.counts !== null)) ||
+        (Array.isArray(j.b_points) && j.b_points.some((p) => p.counts !== null));
+      return !hasBasic && !hasCounts && !j.cloud_sent_at;
+    }
+
+    function clearBackupConfirm() {
+      pendingBackup = null;
+      $("backup-confirm").hidden = true;
+      $("backup-file-input").value = "";
+    }
+
+    async function exportAllBackup() {
+      const payload = {
+        format: BACKUP_FORMAT,
+        version: 1,
+        exported_at: nowStamp(),
+        app: JSON.parse(JSON.stringify(app)),
+      };
+      const fname = `粉じん入力バックアップ_${todayISO().replace(/-/g, "")}.json`;
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json" });
+
+      try {
+        if (typeof File !== "undefined" && navigator.share) {
+          const file = new File([blob], fname, { type: "application/json" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: fname,
+              text: `粉じん現場入力 バックアップ（現場 ${app.jobs.length}件）`,
+              files: [file],
+            });
+            showToast("バックアップを共有しました");
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast(`バックアップを保存しました：${fname}`);
+    }
+
+    function parseBackupJson(text) {
+      const data = JSON.parse(text);
+      if (data && data.format === BACKUP_FORMAT && data.app && Array.isArray(data.app.jobs)) {
+        return {
+          kind: "full",
+          exported_at: data.exported_at || "",
+          prefs: data.app.prefs && typeof data.app.prefs === "object" ? data.app.prefs : {},
+          jobs: data.app.jobs,
+          activeId: data.app.activeId || "",
+        };
+      }
+      if (data && Array.isArray(data.jobs)) {
+        return {
+          kind: "full",
+          exported_at: "",
+          prefs: data.prefs && typeof data.prefs === "object" ? data.prefs : {},
+          jobs: data.jobs,
+          activeId: data.activeId || "",
+        };
+      }
+      if (data && data.format === FIELD_FORMAT && data.basic) {
+        return {
+          kind: "single",
+          exported_at: data.updated_at || "",
+          prefs: null,
+          jobs: [data],
+          activeId: data.field_id || "",
+        };
+      }
+      throw new Error("対応していないバックアップファイルです");
+    }
+
+    async function handleBackupFileSelected(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = parseBackupJson(text);
+        if (!parsed.jobs.length) throw new Error("復元できる現場データがありません");
+        pendingBackup = parsed;
+        const measCount = Array.isArray(parsed.prefs?.saved_measurers) ? parsed.prefs.saved_measurers.length : 0;
+        const meterCount = Array.isArray(parsed.prefs?.saved_meters) ? parsed.prefs.saved_meters.length : 0;
+        const hasCloud = !!(parsed.prefs?.gas_url && parsed.prefs?.gas_key);
+
+        if (parsed.kind === "single") {
+          $("backup-confirm-summary").innerHTML =
+            `<strong>現場データ（単体ファイル）</strong>を検出しました。<br>` +
+            `・現場: ${escapeHtml([parsed.jobs[0].basic?.customer_name, parsed.jobs[0].basic?.workplace_name].filter(Boolean).join(" / ") || "名称未入力")}<br>` +
+            `現在の一覧に追加できます。`;
+          $("btn-backup-overwrite").hidden = true;
+        } else {
+          $("backup-confirm-summary").innerHTML =
+            `<strong>バックアップファイルを読み込みました</strong>${parsed.exported_at ? `（${escapeHtml(parsed.exported_at)}）` : ""}<br>` +
+            `・現場データ: <strong>${parsed.jobs.length}件</strong><br>` +
+            `・記憶した測定者: ${measCount}名 ／ 粉じん計: ${meterCount}台<br>` +
+            `・☁️クラウド設定: ${hasCloud ? "あり" : "なし"}`;
+          $("btn-backup-overwrite").hidden = false;
+        }
+        $("backup-confirm").hidden = false;
+      } catch (err) {
+        clearBackupConfirm();
+        showToast(`復元エラー: ${err.message || "ファイルを読み込めませんでした"}`);
+      }
+    }
+
+    function applyBackupRestore(mode) {
+      if (!pendingBackup) return;
+      const src = pendingBackup;
+
+      if (mode === "overwrite" && src.kind === "full") {
+        const nextPrefs = {
+          last_entered_by: "",
+          saved_measurers: [],
+          saved_meters: [],
+          ...(src.prefs || {}),
+        };
+        if (!Array.isArray(nextPrefs.saved_measurers)) nextPrefs.saved_measurers = [];
+        if (!Array.isArray(nextPrefs.saved_meters)) nextPrefs.saved_meters = [];
+        const nextJobs = src.jobs.map((j) => normalizeImportedJob(j, nextPrefs));
+        app.prefs = nextPrefs;
+        app.jobs = nextJobs.length ? nextJobs : [createBlankJob(nextPrefs)];
+        app.activeId = app.jobs.some((j) => j.field_id === src.activeId) ? src.activeId : app.jobs[0].field_id;
+      } else {
+        // Merge mode
+        if (src.prefs) {
+          const curMeas = Array.isArray(app.prefs.saved_measurers) ? app.prefs.saved_measurers : [];
+          const addMeas = Array.isArray(src.prefs.saved_measurers) ? src.prefs.saved_measurers : [];
+          app.prefs.saved_measurers = Array.from(new Set([...curMeas, ...addMeas])).slice(0, 30);
+
+          const curMeters = Array.isArray(app.prefs.saved_meters) ? app.prefs.saved_meters : [];
+          const addMeters = Array.isArray(src.prefs.saved_meters) ? src.prefs.saved_meters : [];
+          const seenMeter = new Set(curMeters.map((m) => `${m.model || ""}|${m.cal_no || ""}|${m.cal_date || ""}`));
+          addMeters.forEach((m) => {
+            const k = `${m.model || ""}|${m.cal_no || ""}|${m.cal_date || ""}`;
+            if (!seenMeter.has(k)) {
+              seenMeter.add(k);
+              curMeters.push({ model: m.model || "", cal_no: m.cal_no || "", cal_date: m.cal_date || "" });
+            }
+          });
+          app.prefs.saved_meters = curMeters.slice(0, 30);
+
+          if (!app.prefs.gas_url && src.prefs.gas_url) app.prefs.gas_url = src.prefs.gas_url;
+          if (!app.prefs.gas_key && src.prefs.gas_key) app.prefs.gas_key = src.prefs.gas_key;
+          if (!app.prefs.last_entered_by && src.prefs.last_entered_by) app.prefs.last_entered_by = src.prefs.last_entered_by;
+        }
+
+        if (app.jobs.length === 1 && isUntouchedBlankJob(app.jobs[0])) {
+          app.jobs = [];
+        }
+
+        const byId = new Map(app.jobs.map((j) => [j.field_id, j]));
+        const importedJobs = src.jobs.map((raw) => normalizeImportedJob(raw, app.prefs));
+        importedJobs.forEach((imp) => {
+          const existing = byId.get(imp.field_id);
+          if (!existing || (imp.updated_at || "") >= (existing.updated_at || "")) {
+            byId.set(imp.field_id, imp);
+          }
+        });
+        app.jobs = Array.from(byId.values());
+        if (!app.jobs.length) app.jobs.push(createBlankJob(app.prefs));
+        app.activeId = importedJobs[0]?.field_id || app.jobs[0].field_id;
+      }
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(app));
+      } catch {}
+      const count = src.jobs.length;
+      clearBackupConfirm();
+      populateForm();
+      renderJobsModal();
+      updateCloudBadge();
+      showToast(mode === "overwrite" ? `バックアップを復元しました（現場 ${count}件）` : `データを統合しました（${count}件）`);
+    }
+
     function setupGuardsAndEnterNav() {
       const isNonNeg = (el) => el instanceof HTMLInputElement && el.type === "number" && el.dataset.allowNegative !== "1";
 
       document.addEventListener("keydown", (e) => {
         const t = e.target;
+        if (t instanceof HTMLInputElement && t.type === "number") {
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            return;
+          }
+        }
         if (isNonNeg(t)) {
           if (e.key === "-" || e.key === "+" || e.key === "e" || e.key === "E") {
             e.preventDefault();
@@ -1684,6 +2013,13 @@
         }
       });
 
+      document.addEventListener("wheel", (e) => {
+        const t = document.activeElement;
+        if (t instanceof HTMLInputElement && t.type === "number") {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
       document.addEventListener("input", (e) => {
         const t = e.target;
         if (!isNonNeg(t) || t.value === "") return;
@@ -1697,11 +2033,17 @@
     function wireEvents() {
       document.querySelectorAll(".m-tab").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
 
-      $("btn-open-jobs").onclick = () => { renderJobsModal(); $("jobs-modal").hidden = false; };
-      $("btn-close-jobs").onclick = () => ($("jobs-modal").hidden = true);
-      $("jobs-modal").onclick = (e) => { if (e.target === $("jobs-modal")) $("jobs-modal").hidden = true; };
+      $("btn-open-jobs").onclick = () => { clearBackupConfirm(); renderJobsModal(); $("jobs-modal").hidden = false; };
+      $("btn-close-jobs").onclick = () => { clearBackupConfirm(); $("jobs-modal").hidden = true; };
+      $("jobs-modal").onclick = (e) => { if (e.target === $("jobs-modal")) { clearBackupConfirm(); $("jobs-modal").hidden = true; } };
       $("btn-new-job").onclick = addNewJob;
-      $("btn-modal-new-job").onclick = () => { $("jobs-modal").hidden = true; addNewJob(); };
+      $("btn-modal-new-job").onclick = () => { clearBackupConfirm(); $("jobs-modal").hidden = true; addNewJob(); };
+      $("btn-backup-export").onclick = exportAllBackup;
+      $("btn-backup-import").onclick = () => $("backup-file-input").click();
+      $("backup-file-input").onchange = (e) => handleBackupFileSelected(e.target.files?.[0]);
+      $("btn-backup-overwrite").onclick = () => applyBackupRestore("overwrite");
+      $("btn-backup-merge").onclick = () => applyBackupRestore("merge");
+      $("btn-backup-cancel").onclick = clearBackupConfirm;
 
       $("btn-close-copy").onclick = () => ($("copy-modal").hidden = true);
       $("copy-modal").onclick = (e) => { if (e.target === $("copy-modal")) $("copy-modal").hidden = true; };
@@ -1805,43 +2147,43 @@
       $("m-ab-caldate").oninput = (e) => { currentJob().meters.ab_cal_date = e.target.value; app.prefs.ab_cal_date = e.target.value; persist(); };
 
       // K method & parallel
-      $("kmethod-seg").querySelectorAll(".seg-btn").forEach((b) => {
-        b.onclick = () => {
-          currentJob().k_method = b.dataset.val;
-          setSegActive("kmethod-seg", b.dataset.val);
-          $("m-par-fields").hidden = b.dataset.val !== "parallel";
-          persist();
-        };
-      });
+      $("m-has-parallel").onchange = (e) => {
+        const on = e.target.checked;
+        currentJob().k_method = on ? "parallel" : "past";
+        $("m-par-fields").hidden = !on;
+        updateLiveStats();
+        persist();
+      };
       $("m-par-counts").oninput = (e) => { currentJob().parallel.total_counts = nonNegNumOrNull(e.target.value); updateLiveStats(); persist(); };
       $("m-par-time").oninput = (e) => { currentJob().parallel.time_minutes = nonNegNumOrNull(e.target.value); updateLiveStats(); persist(); };
       $("m-par-flow").oninput = (e) => { currentJob().parallel.flow_rate = nonNegNumOrNull(e.target.value); updateLiveStats(); persist(); };
       $("m-par-vol").oninput = (e) => { currentJob().parallel.suction_volume = nonNegNumOrNull(e.target.value); updateLiveStats(); persist(); };
 
-      // Input mode & A/B points
-      $("inmode-seg").querySelectorAll(".seg-btn").forEach((b) => {
-        b.onclick = () => {
-          currentJob().input_mode = b.dataset.val;
-          setSegActive("inmode-seg", b.dataset.val);
-          renderPointList("a");
-          renderPointList("b");
-          updateLiveStats();
-          persist();
-        };
-      });
-      $("btn-a-min-5").onclick = () => {
-        currentJob().a_points.forEach((p) => (p.minutes = 5));
+      // A/B points
+      const applyBatchAMinutes = () => {
+        const val = nonNegNumOrNull($("a-batch-min").value);
+        if (val === null || val <= 0) {
+          showToast("0より大きい分数を入力してください");
+          $("a-batch-min").focus();
+          return;
+        }
+        currentJob().a_points.forEach((p) => {
+          p.minutes = val;
+          p.cpm = p.counts !== null && p.minutes > 0 ? Math.floor(p.counts / p.minutes) : null;
+        });
         renderPointList("a");
         updateLiveStats();
         persist();
-        showToast("A測定を全点5分にしました");
+        showToast(`A測定を全点 ${val} 分にしました`);
       };
-      $("btn-a-min-10").onclick = () => {
-        currentJob().a_points.forEach((p) => (p.minutes = 10));
-        renderPointList("a");
-        updateLiveStats();
-        persist();
-        showToast("A測定を全点10分にしました");
+      $("btn-a-min-apply").onclick = applyBatchAMinutes;
+      $("a-batch-min").onfocus = (e) => e.target.select();
+      $("a-batch-min").onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          applyBatchAMinutes();
+        }
       };
       $("btn-add-a").onclick = () => {
         const j = currentJob();

@@ -1,0 +1,5 @@
+{
+  "name": "粉じん 現場入力（スマホPWA）",
+  "description": "粉じん作業環境測定の現場データをスマホでオフライン入力し、PC報告書アプリへ1タップ共有できるPWA",
+  "requestFramePermissions": []
+}
