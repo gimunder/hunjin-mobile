@@ -46,7 +46,7 @@
       font-family: var(--font-sans);
       font-size: 15px;
       line-height: 1.5;
-      padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -683,7 +683,7 @@
     .toast {
       position: fixed;
       left: 50%;
-      bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(24px + env(safe-area-inset-bottom, 0px));
       transform: translateX(-50%) translateY(10px);
       z-index: 80;
       background: var(--ink);
@@ -1092,17 +1092,15 @@
           <textarea id="m-note-points" placeholder="例: B1は破砕機投入口横、作業者呼吸域で測定。"></textarea>
         </label>
       </div>
+      <div class="card">
+        <div class="m-bottom-inner">
+          <button type="button" class="btn-primary" id="btn-cloud-send">☁️ 送信</button>
+          <button type="button" class="btn-sub" id="btn-share-json">📤 保存</button>
+          <button type="button" class="btn-sub" id="btn-copy-text">📋 コピー</button>
+        </div>
+      </div>
     </section>
   </main>
-
-  <!-- Sticky Bottom Share Bar -->
-  <div class="m-bottom-bar">
-    <div class="m-bottom-inner">
-      <button type="button" class="btn-primary" id="btn-cloud-send">☁️ 送信</button>
-      <button type="button" class="btn-sub" id="btn-share-json">📤 保存</button>
-      <button type="button" class="btn-sub" id="btn-copy-text">📋 コピー</button>
-    </div>
-  </div>
 
   <!-- Cloud Settings Modal -->
   <div class="modal-backdrop" id="cloud-modal" hidden>
