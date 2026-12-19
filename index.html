@@ -135,7 +135,7 @@
     /* Step Tabs */
     .m-tabs {
       position: sticky;
-      top: 54px;
+      top: calc(52px + env(safe-area-inset-top, 0px));
       z-index: 25;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -742,14 +742,6 @@
     <div class="m-header-top">
       <div class="m-brand">
         <div class="m-mark" aria-hidden="true">粉</div>
-        <div style="min-width:0;">
-          <h1 class="m-title" id="head-job-title">粉じん 現場入力</h1>
-          <p class="m-sub">
-            <span id="head-save-status">自動保存済</span>
-            <span class="net-pill" id="net-status-pill">オフライン可</span>
-            <span class="net-pill" id="head-cloud-pill">☁️未設定</span>
-          </p>
-        </div>
       </div>
       <div class="m-head-btns">
         <button type="button" class="head-btn" id="btn-open-cloud" title="事務所スプレッドシート連携設定">☁️設定</button>
@@ -1351,14 +1343,10 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(app));
       } catch {}
-      $("head-save-status").textContent = `自動保存 ${j.updated_at.slice(11)}`;
       updateHeader();
     }
 
     function updateHeader() {
-      const j = currentJob();
-      const label = [j.basic.customer_name, j.basic.workplace_name].filter(Boolean).join(" / ");
-      $("head-job-title").textContent = label || "粉じん 現場入力（未入力）";
       $("job-count").textContent = String(app.jobs.length);
       if (typeof updateCloudBadge === "function") updateCloudBadge();
     }
