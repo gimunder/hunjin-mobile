@@ -635,6 +635,12 @@
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
+    }
+    .job-del.armed {
+      background: var(--danger-ink);
+      border-color: var(--danger-ink);
+      color: #fff;
     }
     .backup-box {
       margin-top: 14px;
@@ -677,6 +683,34 @@
       min-height: 40px;
       padding: 8px 10px;
       font-size: 12.5px;
+    }
+    .clear-bar {
+      margin-top: 6px;
+      text-align: center;
+    }
+    .btn-danger-outline {
+      width: 100%;
+      min-height: 44px;
+      border: 1.5px solid #f1c0bc;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--danger-ink);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 8px 12px;
+    }
+    .btn-danger-outline:active { background: var(--danger-bg); }
+    .btn-danger {
+      min-height: 44px;
+      border: none;
+      border-radius: 10px;
+      background: var(--danger-ink);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 8px 18px;
     }
 
     /* Toast */
@@ -910,7 +944,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="card-a-measure">
         <div class="card-head">
           <h2>A測定（測定点ごと）</h2>
           <span class="badge" id="m-a-count-badge">入力済 0点</span>
@@ -933,7 +967,7 @@
           <h2>B測定（発生源近傍）</h2>
           <span class="badge" id="m-b-status-badge">実施</span>
         </div>
-        <div class="toggle-row">
+        <div class="toggle-row" id="b-toggle-row">
           <label><input type="checkbox" id="m-has-b" checked /> B測定を実施した</label>
           <span class="hint" style="margin:0;">最大3点</span>
         </div>
@@ -964,7 +998,7 @@
         <div class="grid-2">
           <label class="field">
             <span>温度 (℃) ※マイナス可</span>
-            <input type="number" id="m-temp" step="any" data-allow-negative="1" inputmode="decimal" placeholder="例: 15" />
+            <input type="number" id="m-temp" step="any" data-allow-negative="1" placeholder="例: 15" />
           </label>
           <label class="field">
             <span>相対湿度 (%)</span>
@@ -987,7 +1021,7 @@
         <div class="card-head">
           <h2>測定時刻（所要時間を自動計算）</h2>
         </div>
-        <div class="grid-2">
+        <div class="grid-2" id="a-time-row">
           <label class="field">
             <span>A測定 開始</span>
             <div class="time-inline">
@@ -1020,7 +1054,7 @@
           </label>
         </div>
         <div class="calc-strip">
-          <div><small>A測定 所要時間</small><strong class="mono" id="m-calc-a-min">- 分</strong></div>
+          <div id="a-calc-min-box"><small>A測定 所要時間</small><strong class="mono" id="m-calc-a-min">- 分</strong></div>
           <div><small>B測定 所要時間</small><strong class="mono" id="m-calc-b-min">- 分</strong></div>
         </div>
       </div>
@@ -1100,7 +1134,27 @@
         </div>
       </div>
     </section>
+    <div class="clear-bar">
+      <button type="button" class="btn-danger-outline" id="btn-open-clear">🗑 「基本・測定者」を一括クリア</button>
+    </div>
   </main>
+
+  <!-- Clear Confirm Modal -->
+  <div class="modal-backdrop" id="clear-modal" hidden>
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="clear-modal-title">このタブを一括クリアしますか？</h3>
+        <button type="button" class="mini-btn" id="btn-close-clear">閉じる</button>
+      </div>
+      <p class="hint" id="clear-modal-desc" style="margin:0 0 14px;font-size:13px;color:var(--ink-sub);line-height:1.6;">
+        現在開いているタブの入力内容をすべて消去します。
+      </p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="mini-btn" id="btn-cancel-clear">キャンセル</button>
+        <button type="button" class="btn-danger" id="btn-confirm-clear">クリアする</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Cloud Settings Modal -->
   <div class="modal-backdrop" id="cloud-modal" hidden>
@@ -1313,7 +1367,9 @@
             const prefs = parsed.prefs || {};
             if (!Array.isArray(prefs.saved_measurers)) prefs.saved_measurers = [];
             if (!Array.isArray(prefs.saved_meters)) prefs.saved_meters = [];
-            return { prefs, jobs: parsed.jobs, activeId: parsed.activeId || parsed.jobs[0].field_id };
+            const jobs = parsed.jobs.map((x) => normalizeImportedJob(x, prefs));
+            const activeId = jobs.some((x) => x.field_id === parsed.activeId) ? parsed.activeId : jobs[0].field_id;
+            return { prefs, jobs, activeId };
           }
         }
       } catch {}
@@ -1361,10 +1417,24 @@
       }
     }
 
+    function getCurrentTabLabel() {
+      if (currentTab === "basic") return "基本・測定者";
+      if (currentTab === "counts") return currentJob().basic.indoor_outdoor === "屋外" ? "併行・B測定" : "併行・A・B測定";
+      if (currentTab === "env") return "環境・時間・面積";
+      if (currentTab === "notes") return "現場メモ";
+      return "このタブ";
+    }
+
+    function updateClearButtonLabel() {
+      const btn = $("btn-open-clear");
+      if (btn) btn.textContent = `🗑 「${getCurrentTabLabel()}」を一括クリア`;
+    }
+
     function switchTab(tab) {
       currentTab = tab;
       document.querySelectorAll(".m-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
       document.querySelectorAll(".tab-panel").forEach((p) => (p.hidden = p.id !== `panel-${tab}`));
+      updateClearButtonLabel();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -1578,8 +1648,7 @@
 
       j.input_mode = "counts";
       $("a-batch-min").value = "";
-      $("m-has-b").checked = !!j.has_b_measurement;
-      $("m-b-wrap").hidden = !j.has_b_measurement;
+      syncIndoorOutdoorUI();
       renderPointList("a");
       renderPointList("b");
 
@@ -1607,8 +1676,51 @@
       updateHeader();
     }
 
+    function syncIndoorOutdoorUI() {
+      const j = currentJob();
+      const isOutdoor = j.basic.indoor_outdoor === "屋外";
+      $("card-a-measure").hidden = isOutdoor;
+      $("b-toggle-row").hidden = isOutdoor;
+      $("a-time-row").hidden = isOutdoor;
+      $("a-calc-min-box").hidden = isOutdoor;
+      if (isOutdoor) {
+        j.has_b_measurement = true;
+        $("m-has-b").checked = true;
+        $("m-b-wrap").hidden = false;
+      } else {
+        $("m-has-b").checked = !!j.has_b_measurement;
+        $("m-b-wrap").hidden = !j.has_b_measurement;
+      }
+      const countsTab = document.querySelector('.m-tab[data-tab="counts"]');
+      if (countsTab) {
+        countsTab.innerHTML = isOutdoor ? "2. 併行<br>B測定" : "2. 併行<br>A・B測定";
+      }
+      updateClearButtonLabel();
+    }
+
     function buildExportObject() {
       const j = JSON.parse(JSON.stringify(currentJob()));
+      const syncCpm = (pts) => {
+        if (!Array.isArray(pts)) return;
+        pts.forEach((pt) => {
+          const c = nonNegNumOrNull(pt?.counts);
+          const m = nonNegNumOrNull(pt?.minutes);
+          pt.counts = c;
+          pt.minutes = m;
+          pt.cpm = c !== null && m !== null && m > 0 ? Math.floor(c / m) : null;
+        });
+      };
+      syncCpm(j.a_points);
+      syncCpm(j.b_points);
+      if (j.basic?.indoor_outdoor === "屋外") {
+        j.has_b_measurement = true;
+        j.a_points = [];
+        if (j.environment) {
+          j.environment.a_day1_start = "";
+          j.environment.a_day1_end = "";
+          j.environment.a_day1_minutes = null;
+        }
+      }
       j.format = FIELD_FORMAT;
       j.version = 1;
       j.updated_at = nowStamp();
@@ -1690,13 +1802,15 @@
         .map((j) => {
           const active = j.field_id === app.activeId;
           const title = [j.basic.customer_name, j.basic.workplace_name].filter(Boolean).join(" / ") || "（未入力の現場）";
-          const aCnt = j.a_points.filter((p) => p.counts !== null || p.cpm !== null || p.mass !== null).length;
+          const aCnt = (j.a_points || []).filter((p) => p.counts !== null || p.cpm !== null || p.mass !== null).length;
+          const bCnt = (j.b_points || []).filter((p) => p.counts !== null || p.cpm !== null || p.mass !== null).length;
+          const ptSummary = j.basic.indoor_outdoor === "屋外" ? `屋外・B:${bCnt}点` : `A:${aCnt}点`;
           const sentBadge = j.cloud_sent_at ? ` <span class="cloud-pill">☁️送信済</span>` : "";
           return `
             <div class="job-item ${active ? "active" : ""}" data-id="${escapeHtml(j.field_id)}">
               <div class="job-meta">
                 <div class="job-title">${escapeHtml(title)}${sentBadge}</div>
-                <div class="job-sub mono">${escapeHtml(j.basic.measurement_date || "-")}｜${escapeHtml(j.entered_by || "-")}｜A:${aCnt}点｜更新:${escapeHtml((j.updated_at || "").slice(5))}</div>
+                <div class="job-sub mono">${escapeHtml(j.basic.measurement_date || "-")}｜${escapeHtml(j.entered_by || "-")}｜${ptSummary}｜更新:${escapeHtml((j.updated_at || "").slice(5))}</div>
               </div>
               <button type="button" class="job-del" data-del="${escapeHtml(j.field_id)}">削除</button>
             </div>`;
@@ -1713,7 +1827,15 @@
       });
       list.querySelectorAll(".job-del").forEach((btn) => {
         btn.onclick = () => {
-          if (!confirm("この現場データをスマホから削除しますか？")) return;
+          if (!btn.classList.contains("armed")) {
+            list.querySelectorAll(".job-del.armed").forEach((other) => {
+              other.classList.remove("armed");
+              other.textContent = "削除";
+            });
+            btn.classList.add("armed");
+            btn.textContent = "本当に削除？";
+            return;
+          }
           const id = btn.dataset.del;
           app.jobs = app.jobs.filter((x) => x.field_id !== id);
           if (app.jobs.length === 0) {
@@ -1739,6 +1861,72 @@
       populateForm();
       switchTab("basic");
       showToast("新しい現場を作成しました");
+    }
+
+    function clearCurrentTab() {
+      const j = currentJob();
+      const label = getCurrentTabLabel();
+      if (currentTab === "basic") {
+        j.entered_by = "";
+        j.measurer_names = [];
+        j.basic = {
+          customer_name: "",
+          site_name: "",
+          workplace_name: "",
+          receipt_no: "",
+          measurement_date: todayISO(),
+          indoor_outdoor: "屋内",
+        };
+        j.meters = {
+          parallel_meter_model: "",
+          parallel_cal_date: "",
+          parallel_cal_no: "",
+          ab_meter_model: "",
+          ab_cal_date: "",
+          ab_cal_no: "",
+        };
+      } else if (currentTab === "counts") {
+        j.parallel = {
+          total_counts: null,
+          time_minutes: 60,
+          flow_rate: 9.6,
+          suction_volume: null,
+        };
+        j.a_points = Array.from({ length: 6 }, () => ({ counts: null, minutes: 5, cpm: null, mass: null }));
+        j.b_points = Array.from({ length: 3 }, () => ({ counts: null, minutes: 10, cpm: null, mass: null }));
+        $("a-batch-min").value = "";
+      } else if (currentTab === "env") {
+        j.environment = {
+          weather: "",
+          temperature: null,
+          humidity: null,
+          airflow_min: "",
+          airflow_max: "",
+          area1_w: null,
+          area1_d: null,
+          area2_w: null,
+          area2_d: null,
+          a_day1_start: "",
+          a_day1_end: "",
+          a_day1_minutes: null,
+          b_start: "",
+          b_end: "",
+          b_minutes: null,
+        };
+      } else if (currentTab === "notes") {
+        j.notes = {
+          process_and_source: "",
+          exhaust_status: "",
+          airflow_and_openings: "",
+          surrounding_impact: "",
+          point_notes: "",
+        };
+      }
+      persist();
+      populateForm();
+      $("clear-modal").hidden = true;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      showToast(`「${label}」をクリアしました`);
     }
 
     let pendingBackup = null;
@@ -2000,11 +2188,10 @@
       });
 
       document.addEventListener("wheel", (e) => {
-        const t = document.activeElement;
-        if (t instanceof HTMLInputElement && t.type === "number") {
-          e.preventDefault();
+        if (e.target instanceof HTMLInputElement && e.target.type === "number" && document.activeElement === e.target) {
+          e.target.blur();
         }
-      }, { passive: false });
+      }, { passive: true });
 
       document.addEventListener("input", (e) => {
         const t = e.target;
@@ -2037,6 +2224,19 @@
         const txt = $("copy-fallback-text").value;
         try { await navigator.clipboard.writeText(txt); showToast("コピーしました"); } catch { $("copy-fallback-text").select(); }
       };
+
+      $("btn-open-clear").onclick = () => {
+        const label = getCurrentTabLabel();
+        $("clear-modal-title").textContent = `「${label}」を一括クリアしますか？`;
+        $("clear-modal-desc").innerHTML =
+          `現在開いている<strong>「${escapeHtml(label)}」</strong>タブの入力内容をすべて消去します。<br>` +
+          `※ 他のタブの入力内容・記憶した測定者／粉じん計・☁️設定・他の現場データは残ります。`;
+        $("clear-modal").hidden = false;
+      };
+      $("btn-close-clear").onclick = () => ($("clear-modal").hidden = true);
+      $("btn-cancel-clear").onclick = () => ($("clear-modal").hidden = true);
+      $("clear-modal").onclick = (e) => { if (e.target === $("clear-modal")) $("clear-modal").hidden = true; };
+      $("btn-confirm-clear").onclick = clearCurrentTab;
 
       $("btn-share-json").onclick = shareOrDownloadJson;
       $("btn-copy-text").onclick = copyLineText;
@@ -2082,6 +2282,8 @@
         b.onclick = () => {
           currentJob().basic.indoor_outdoor = b.dataset.val;
           setSegActive("indoor-seg", b.dataset.val);
+          syncIndoorOutdoorUI();
+          updateLiveStats();
           persist();
         };
       });
@@ -2279,6 +2481,15 @@
       } catch {}
     }
 
+    async function parseJsonSafe(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error("GASから正常な応答がありません（URLまたは公開設定を確認してください）");
+      }
+    }
+
     async function testCloudConnection(url, key) {
       const u = (url || "").trim();
       const k = (key || "").trim();
@@ -2286,7 +2497,7 @@
       const sep = u.includes("?") ? "&" : "?";
       const res = await fetch(`${u}${sep}action=ping&key=${encodeURIComponent(k)}`, { redirect: "follow" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
+      const json = await parseJsonSafe(res);
       if (!json.ok) throw new Error(json.error || "接続に失敗しました");
       return json;
     }
@@ -2318,7 +2529,7 @@
           body: JSON.stringify({ action: "submit", key: gasKey, data: obj }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
+        const json = await parseJsonSafe(res);
         if (!json.ok) throw new Error(json.error || "送信エラー");
         currentJob().cloud_sent_at = json.submitted_at || nowStamp();
         persist();
