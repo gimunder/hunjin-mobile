@@ -1,4 +1,4 @@
-const CACHE_NAME = "hunjin-mobile-v23";
+const CACHE_NAME = "hunjin-mobile-v28";
 const PRECACHE_URLS = [
   "./",
   "./index.html",

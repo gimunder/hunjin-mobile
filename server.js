@@ -14,13 +14,17 @@ const BLOCKED_PATHS = new Set([
   '/package.json',
   '/package-lock.json',
   '/metadata.json',
+  '/firebase-applet-config.json',
 ]);
 
 app.use((req, res, next) => {
+  const lowerPath = req.path.toLowerCase();
   if (
-    BLOCKED_PATHS.has(req.path) ||
-    req.path.startsWith('/node_modules') ||
-    req.path.startsWith('/.')
+    BLOCKED_PATHS.has(lowerPath) ||
+    lowerPath === '/gas' ||
+    lowerPath.startsWith('/gas/') ||
+    lowerPath.startsWith('/node_modules') ||
+    lowerPath.startsWith('/.')
   ) {
     return res.status(404).end();
   }
